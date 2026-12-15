@@ -1,66 +1,63 @@
 # blackjack-agent
 
-A blackjack agent that uses **Q-learning** to learn and play blackjack.
+A blackjack game in C with an agent that teaches itself to play using **Q-learning**. There are no dependencies beyond the standard library.
 
-## Installation
+![Blackjack agent running in a terminal](docs/screenshot.png)
 
-1. Clone the repository:
+## Quick start
 
 ```bash
 git clone https://github.com/briannguyen03/blackjack-agent.git
+cd blackjack-agent
+gcc -O2 blackjack.c -o blackjackAgent
+./blackjackAgent
 ```
 
-2. Compile the program:
+Choose a mode from the menu:
 
-```bash
-gcc blackjack.c -o blackjack
-```
+- **`E`**: play blackjack yourself, starting with $100
+- **`A`**: train the agent, then print its results and some sample decisions
 
-## Usage
+Any other key quits.
 
-The program has **two modes**:
+## How it works
 
-* **Regular game:** Enter `E` or `e` to play blackjack manually.
-* **Agent training:** Enter `A` or `a` to train the Q-learning agent.
+The agent learns a value for each action (stand or hit) in each state. A state has three parts:
 
-Before training, check out the `startTrain()` function in `blackjack.c`. Important **hyperparameters** for Q-learning:
+- the player's total
+- the dealer's face-up card
+- whether the player holds a usable ace
 
-```c
-float alpha         // learning rate
-float gamma         // discount factor for future rewards
-float epsilon_start // starting exploration rate
-float epsilon_end   // ending exploration rate
-int episodes        // number of training games (default 10M)
-```
-
-**Bellman Equation used for Q-learning:**
+It chooses actions with an epsilon-greedy policy, exploring less as training goes on. After a hit that doesn't end the hand, it updates its estimate with:
 
 ```
-Q(s,a) = R(s,a) + γ max_a Q(s',a)
+Q(s, a) ← Q(s, a) + α [ r + γ max Q(s', a') − Q(s, a) ]
 ```
 
-Where:
+When a hand ends there is no next state, so the target is just the reward: +1 for a win, 0 for a tie and −1 for a loss.
 
-* `Q(s, a)` = Q-value for a state-action pair
-* `R(s, a)` = immediate reward for taking action `a` in state `s`
-* `γ` (gamma) = discount factor for future rewards
-* `max_a Q(s',a)` = max Q-value for the next state `s'` over all possible actions
+## Results
 
-> Reference: [GeeksforGeeks Q-learning](https://www.geeksforgeeks.org/machine-learning/q-learning-in-python/)
+With the default settings (100,000 hands), the agent wins about **40.6%** of its training hands. That figure includes the random moves it makes while exploring.
 
-**Training Output:**
+After training, the full Q-table is written to `Qtablelog.txt`.
 
-* Status updates every 100k games (would change this based on how many episodes you are doing)
-* Final stats example:
+## Tuning
 
-```
-Final Stats - Win Rate: 40.72% | Wins: 4,071,563 | Losses: 5,209,174 | Ties: 719,263
-```
+The hyperparameters are at the top of `startTrain()` in `blackjack.c`:
 
-* A sample scenerio is also provided to see if the agent can demonstrate some basic strategy. You can tweak this with your own example by editing
-    print_strategy_sample()
+| Parameter | Default | Meaning |
+|---|---|---|
+| `alpha` | 0.1618 | Learning rate |
+| `gamma` | 0.899 | Discount factor |
+| `epsilon_start` | 0.314 | Starting exploration rate |
+| `epsilon_end` | 0.02718 | Final exploration rate |
+| `episodes` | 100,000 | Number of training hands |
 
-* After training, a `Qtablelog.txt` file containing the **Q-table** is generated for persistent storage or verification.
+To see the agent's decision in other situations, edit the states in `print_strategy_sample()`.
 
-**Tip:** Tweaking hyperparameters can improve win rate, but it generally doesn’t exceed ~45% (or at least I haven't been able to do so).
+## Simplifications
 
+- The agent can only hit or stand, with no doubling down or splitting.
+- Hitting to exactly 21 counts as an immediate win in training, even if the dealer could also reach 21. This makes the win rate slightly optimistic.
+- The deck is reshuffled before every hand, so card counting doesn't apply.
